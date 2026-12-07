@@ -278,7 +278,6 @@ int OS_UTILS_CreateDirFromPath(char *dir)
 **************************************************************************/
 int OS_UTILS_CreateDirFromFilename(char *filename)
 {
-    struct stat info;
     char path[PATH_MAX];
     char *p;
     int err;
@@ -294,16 +293,12 @@ int OS_UTILS_CreateDirFromFilename(char *filename)
     {
         *p = '\0';  // Temporarily truncate the string at the directory
 
-        err = stat(path, &info);
-        if ((err != 0) && (errno == ENOENT))
+        // mkdir() is atomic, so use EEXIST instead of a separate stat() which would be vulnerable to a TOCTOU race
+        err = mkdir(path, S_IRWXU | S_IRWXG | S_IRWXO);
+        if ((err != 0) && (errno != EEXIST))
         {
-            // Since dir does not exist, attempt to create it
-            err = mkdir(path, S_IRWXU | S_IRWXG | S_IRWXO);
-            if (err != 0)
-            {
-                USP_LOG_Error("%s: Failed to create directory %s (errno=%d, %s)", __FUNCTION__, path, errno, strerror(errno));
-                return USP_ERR_INTERNAL_ERROR;
-            }
+            USP_LOG_Error("%s: Failed to create directory %s (errno=%d, %s)", __FUNCTION__, path, errno, strerror(errno));
+            return USP_ERR_INTERNAL_ERROR;
         }
 
         *p = '/';   // Make back into full path

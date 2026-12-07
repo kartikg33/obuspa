@@ -330,7 +330,6 @@ void CLI_SERVER_ProcessSocketActivity(socket_set_t *set)
 {
     struct sockaddr sa;
     socklen_t sa_len;
-    char buf[MAX_CLI_CMD_LEN];
     int msg_len;
     char *cmd_end;
 
@@ -364,16 +363,20 @@ void CLI_SERVER_ProcessSocketActivity(socket_set_t *set)
         return;
     }
 
-    // Append command fragment from client to buffer
-    msg_len = recv(cli_server_sock, &cmd_buf[cmd_buf_len], sizeof(buf)-cmd_buf_len, 0);
-    if (msg_len == -1)
+    // Append command fragment from client to buffer, leaving one byte for the NUL terminator
+    msg_len = recv(cli_server_sock, &cmd_buf[cmd_buf_len], sizeof(cmd_buf)-cmd_buf_len-1, 0);
+    if (msg_len <= 0)
     {
-        // Exit if an error occurred
-        USP_ERR_ERRNO("recv", errno);
+        // Exit if an error occurred, or the client disconnected
+        if (msg_len == -1)
+        {
+            USP_ERR_ERRNO("recv", errno);
+        }
         CloseCliServerSock();
         return;
     }
     cmd_buf_len += msg_len;
+    cmd_buf[cmd_buf_len] = '\0'; // Ensure that strchr() below stays within the buffer
 
     // Determine whether a full command has been received (terminated by LF)
     cmd_end = strchr(cmd_buf, '\n');
@@ -382,7 +385,7 @@ void CLI_SERVER_ProcessSocketActivity(socket_set_t *set)
     if (cmd_end == NULL)
     {
         // Close the socket if buffer is full, but still no full command received
-        if (cmd_buf_len == sizeof(cmd_buf))
+        if (cmd_buf_len >= (int)sizeof(cmd_buf)-1)
         {
             USP_ERR_SetMessage("%s: Received a CLI command that was not terminated by a LF", __FUNCTION__);
             CloseCliServerSock();
