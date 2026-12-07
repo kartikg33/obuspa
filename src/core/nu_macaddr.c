@@ -111,13 +111,20 @@ int nu_macaddr_wan_macaddr(unsigned char *buf)
     int err;
     int sock;
     struct ifreq ifr;
+    char *ifname;
 
     // Set default return MAC address
     memset(buf, 0, MAC_ADDR_LEN);
 
     // Set up which interface we want to get the MAC address of
+    ifname = nu_macaddr_wan_ifname();
+    if (strlen(ifname) >= sizeof(ifr.ifr_name))
+    {
+        USP_ERR_SetMessage("%s: Interface name (%s) is too long (max %zu characters)", __FUNCTION__, ifname, sizeof(ifr.ifr_name)-1);
+        return USP_ERR_INTERNAL_ERROR;
+    }
     memset(&ifr, 0x00, sizeof(ifr));
-    strcpy(ifr.ifr_name, nu_macaddr_wan_ifname());
+    USP_STRNCPY(ifr.ifr_name, ifname, sizeof(ifr.ifr_name));
 
     // Attempt to get the MAC address of the interface
     sock = socket(PF_INET, SOCK_DGRAM, 0);

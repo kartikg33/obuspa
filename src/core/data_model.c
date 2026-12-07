@@ -2284,6 +2284,14 @@ int DATA_MODEL_GetUniqueKeyParams(char *obj_path, kv_vector_t *params, combined_
     // Pre=calculate base path to avoid unnecessary copying in the loop
     len = USP_SNPRINTF(param_path, sizeof(param_path), "%s.", obj_path);
 
+    // Exit if the base path was truncated, or if formatting failed, as there is no valid offset at which to append parameter names
+    // NOTE: USP_SNPRINTF() returns sizeof(param_path) when truncated, which would make USP_STRNCPY() below write out of bounds
+    if ((len < 0) || (len >= (int)sizeof(param_path)))
+    {
+        err = USP_ERR_INTERNAL_ERROR;
+        goto exit;
+    }
+
     // Iterate over all parameters of all unique keys, adding them (if not already added) to the group get vector
     ukv = &node->registered.object_info.unique_keys;
     for (i=0; i < ukv->num_entries; i++)

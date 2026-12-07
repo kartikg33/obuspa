@@ -2345,6 +2345,9 @@ int USP_BROKER_ResolveSeInstance(int group_id, char *table, char *param, char *v
     usp_service_t *us;
     char msg_id[MAX_MSG_ID_LEN];
 
+    // Initialise before any early exit, so that KV_VECTOR_Destroy() at the exit label is always safe
+    KV_VECTOR_Init(&kvv);
+
     // Find USP Service associated with the group_id
     us = FindUspServiceByGroupId(group_id);
     USP_ASSERT(us != NULL);
@@ -2358,7 +2361,6 @@ int USP_BROKER_ResolveSeInstance(int group_id, char *table, char *param, char *v
 
     // Form KV vector of params to get. We get the value of the parameter in the SE, for the instance identified by the SE
     USP_SNPRINTF(buf, sizeof(buf), "%s.[%s==\"%s\"].%s", table, param, value, param);
-    KV_VECTOR_Init(&kvv);
     KV_VECTOR_Add(&kvv, buf, NULL);
 
     // Form the USP Get Request message
